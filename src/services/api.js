@@ -1,17 +1,31 @@
 import axios from 'axios';
+import { getKeycloak } from '../keycloak';
 
-const API_BASE_URL = 'http://localhost:8080';
+const API_BASE_URL = 'http://localhost:8085';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
-// Add JWT token to requests if available
+// Add Keycloak token to requests if available
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    // First try to get token from localStorage (custom login)
+    let token = localStorage.getItem('token');
+
+    // If no token in localStorage, try Keycloak
+    if (!token) {
+      const keycloak = getKeycloak();
+      token = keycloak?.token;
+    }
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    } else {
+      // If no token available, redirect to login
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
     return config;
   },

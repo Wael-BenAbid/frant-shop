@@ -275,7 +275,7 @@ function ModernRegister() {
           >
             <Box>
               <Grid container spacing={2}>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <motion.div {...waveIn(0.1)}>
                     <TextField
                       fullWidth
@@ -288,7 +288,7 @@ function ModernRegister() {
                     />
                   </motion.div>
                 </Grid>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <motion.div {...waveIn(0.2)}>
                     <TextField
                       fullWidth
@@ -514,7 +514,7 @@ function ModernRegister() {
               <motion.div {...sweepIn}>
                 <Box mb={3}>
                   <Grid container spacing={2}>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <motion.div
                         whileHover={{ scale: 1.05, rotate: 2 }}
                         whileTap={{ scale: 0.95 }}
@@ -529,7 +529,7 @@ function ModernRegister() {
                         </SocialButton>
                       </motion.div>
                     </Grid>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <motion.div
                         whileHover={{ scale: 1.05, rotate: -2 }}
                         whileTap={{ scale: 0.95 }}

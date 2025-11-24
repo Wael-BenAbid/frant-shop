@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+  import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Card,
@@ -35,10 +36,11 @@ import {
   ExitToApp as ExitToAppIcon,
   ArrowUpward as ArrowUpwardIcon,
   FilterList as FilterListIcon,
-  Sort as SortIcon
+  Sort as SortIcon,
+  Login as LoginIcon
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
-import api from '../../services/api';
+import api, { cartAPI } from '../../services/api';
 
 const StyledCard = styled(Card)(({ theme }) => ({
   transition: 'transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out',
@@ -59,6 +61,7 @@ const HeroSection = styled(Box)(({ theme }) => ({
 }));
 
 function ModernUserDashboard() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [cartItems, setCartItems] = useState([]);
@@ -69,6 +72,9 @@ function ModernUserDashboard() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const token = localStorage.getItem('token');
+  const isAuthenticated = !!token;
 
   useEffect(() => {
     fetchProducts();
@@ -103,11 +109,25 @@ function ModernUserDashboard() {
   };
 
   const toggleFavorite = (productId) => {
-    setFavorites(prev => 
-      prev.includes(productId) 
+    setFavorites(prev =>
+      prev.includes(productId)
         ? prev.filter(id => id !== productId)
         : [...prev, productId]
     );
+  };
+
+  const addToCart = async (productId) => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await cartAPI.addToCart(productId);
+      // Update cart items count or show notification
+      setCartItems(prev => [...prev, { productId, quantity: 1 }]);
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+    }
   };
 
   const scrollToTop = () => {
@@ -134,13 +154,27 @@ function ModernUserDashboard() {
     }
   });
 
-  const drawerItems = [
-    { text: 'Home', icon: <HomeIcon />, onClick: () => setSelectedCategoryId('') },
-    { text: 'Profile', icon: <PersonIcon />, onClick: () => {} },
-    { text: 'Categories', icon: <CategoryIcon />, onClick: () => {} },
-    { text: 'Settings', icon: <SettingsIcon />, onClick: () => {} },
-    { text: 'Logout', icon: <ExitToAppIcon />, onClick: () => {} },
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    // Instead of reload, navigate and let the app handle state reset
+    navigate('/', { replace: true });
+    // Force a clean state reset
+    setTimeout(() => {
+      window.location.reload();
+    }, 100);
+  };
+
+  const baseDrawerItems = [
+    { text: 'Home', icon: <HomeIcon />, onClick: () => { setSelectedCategoryId(''); setDrawerOpen(false); }, key: 'home' },
+    { text: 'Profile', icon: <PersonIcon />, onClick: () => { navigate('/profile'); setDrawerOpen(false); }, key: 'profile' },
+    { text: 'Categories', icon: <CategoryIcon />, onClick: () => { setDrawerOpen(false); }, key: 'categories' },
+    { text: 'Settings', icon: <SettingsIcon />, onClick: () => { setDrawerOpen(false); }, key: 'settings' },
   ];
+
+  const drawerItems = isAuthenticated
+    ? [...baseDrawerItems, { text: 'Logout', icon: <ExitToAppIcon />, onClick: () => { handleLogout(); setDrawerOpen(false); }, key: 'logout' }]
+    : baseDrawerItems;
 
   return (
     <Box sx={{ flexGrow: 1 }}>
@@ -199,11 +233,8 @@ function ModernUserDashboard() {
             <Typography variant="h6">Menu</Typography>
           </Box>
           <List>
-            {drawerItems.map((item, index) => (
-              <ListItem button key={index} onClick={() => {
-                item.onClick();
-                setDrawerOpen(false);
-              }}>
+            {drawerItems.map((item) => (
+              <ListItem button key={item.key} onClick={item.onClick}>
                 <ListItemIcon>{item.icon}</ListItemIcon>
                 <ListItemText primary={item.text} />
               </ListItem>
@@ -221,20 +252,42 @@ function ModernUserDashboard() {
           <Typography variant="h5" component="p" sx={{ mb: 4 }}>
             Discover amazing products at unbeatable prices
           </Typography>
-          <Button
-            variant="contained"
-            size="large"
-            sx={{ 
-              background: 'white', 
-              color: '#FE6B8B',
-              '&:hover': { background: '#f5f5f5' },
-              px: 4,
-              py: 1.5
-            }}
-            onClick={() => document.getElementById('products-section').scrollIntoView({ behavior: 'smooth' })}
-          >
-            Shop Now
-          </Button>
+          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Button
+              variant="contained"
+              size="large"
+              sx={{
+                background: 'white',
+                color: '#FE6B8B',
+                '&:hover': { background: '#f5f5f5' },
+                px: 4,
+                py: 1.5
+              }}
+              onClick={() => document.getElementById('products-section').scrollIntoView({ behavior: 'smooth' })}
+            >
+              Shop Now
+            </Button>
+            {!isAuthenticated && (
+              <Button
+                variant="outlined"
+                size="large"
+                startIcon={<LoginIcon />}
+                sx={{
+                  borderColor: 'white',
+                  color: 'white',
+                  '&:hover': {
+                    borderColor: '#f5f5f5',
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)'
+                  },
+                  px: 4,
+                  py: 1.5
+                }}
+                onClick={() => navigate('/login')}
+              >
+                Se connecter
+              </Button>
+            )}
+          </Box>
         </Container>
       </HeroSection>
 
@@ -242,7 +295,7 @@ function ModernUserDashboard() {
       <Container maxWidth="lg" sx={{ mb: 4 }}>
         <Card sx={{ p: 3, borderRadius: 3, boxShadow: 3 }}>
           <Grid container spacing={3} alignItems="center">
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <TextField
                 fullWidth
                 select
@@ -260,7 +313,7 @@ function ModernUserDashboard() {
                 ))}
               </TextField>
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <TextField
                 fullWidth
                 select
@@ -278,7 +331,7 @@ function ModernUserDashboard() {
                 <option value="rating">Rating</option>
               </TextField>
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <Typography variant="body2" color="text.secondary">
                 {filteredProducts.length} products found
               </Typography>
@@ -335,7 +388,7 @@ function ModernUserDashboard() {
                         <IconButton onClick={() => toggleFavorite(product.id)} color="error">
                           <FavoriteIcon />
                         </IconButton>
-                        <IconButton color="primary">
+                        <IconButton onClick={() => addToCart(product.id)} color="primary">
                           <ShoppingCartIcon />
                         </IconButton>
                       </Box>

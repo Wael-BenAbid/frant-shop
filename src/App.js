@@ -1,24 +1,24 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { Box, CircularProgress } from '@mui/material';
 import { queryClient } from './config/queryClient';
-import { useAuthStore } from './store/authStore';
 import Header from './components/Layout/Header';
 import Footer from './components/Layout/Footer';
 import ErrorBoundary from './components/Layout/ErrorBoundary';
 
-// Lazy load components for better performance
-const Login = lazy(() => import('./components/Auth/Login'));
+
+// Import Login directly to avoid chunk issues
+import LoginPage from './components/Auth/Login';
 const Register = lazy(() => import('./components/Auth/Register'));
 const UserDashboard = lazy(() => import('./components/User/UserDashboard'));
 const AdminDashboard = lazy(() => import('./components/Admin/AdminDashboard'));
 const ProductList = lazy(() => import('./components/Products/ProductList'));
 const CartList = lazy(() => import('./components/Cart/CartList'));
 const OrderList = lazy(() => import('./components/Orders/OrderList'));
+
 
 // Loading fallback component
 const LoadingFallback = () => (
@@ -35,16 +35,30 @@ const LoadingFallback = () => (
   </Box>
 );
 
-// Protected Route wrapper
+// Protected Route wrapper (using localStorage token)
 const ProtectedRoute = ({ children, requireAdmin = false }) => {
-  const { isAuthenticated, user } = useAuthStore();
-
-  if (!isAuthenticated) {
+  const token = localStorage.getItem('token');
+  if (!token) {
     return <Navigate to="/login" replace />;
   }
 
-  if (requireAdmin && user?.role !== 'ADMIN') {
-    return <Navigate to="/" replace />;
+  if (requireAdmin) {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const role = user.role || user.realm_access?.roles?.[0] || '';
+    if (!role.toUpperCase().includes('ADMIN')) {
+      return <Navigate to="/" replace />;
+    }
+  }
+
+  return children;
+};
+
+// Private Route wrapper (using localStorage token)
+const PrivateRouteWrapper = ({ children }) => {
+  const token = localStorage.getItem('token');
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
   }
 
   return children;
@@ -114,18 +128,38 @@ const theme = createTheme({
 });
 
 function App() {
-  const initializeAuth = useAuthStore((state) => state.initializeAuth);
 
+
+  // If the app is opened directly on /login (initial navigation) and the user is not authenticated,
+  // redirect to the public home so visitors see products first.
   useEffect(() => {
-    initializeAuth();
-  }, [initializeAuth]);
+    try {
+      const token = localStorage.getItem('token');
+      const pathname = window.location.pathname || '/';
+      // Detect initial navigation (modern browsers)
+      const navEntries = performance.getEntriesByType ? performance.getEntriesByType('navigation') : null;
+      const navType = navEntries && navEntries.length ? navEntries[0].type : (performance.navigation ? performance.navigation.type : undefined);
+      const isInitialNavigate = navType === 'navigate' || navType === 0 || navType === undefined;
+      if (isInitialNavigate && pathname === '/login' && !token) {
+        // replace so browser history doesn't keep /login as first page
+        window.history.replaceState({}, '', '/');
+      }
+    } catch (e) {
+      // ignore in environments without performance API
+    }
+  }, []);
+
+  // Allow access to /login for Keycloak authentication
+  function InitialRedirector() {
+    return null;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <ErrorBoundary>
-          <Router>
+          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <Box
               sx={{
                 minHeight: '100vh',
@@ -135,50 +169,82 @@ function App() {
               }}
             >
               <Suspense fallback={<LoadingFallback />}>
+                {/* redirect initial /login -> / for unauthenticated visitors (unless ?showLogin=true) */}
+                <InitialRedirector />
                 <Routes>
-                  {/* Public Routes */}
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/register" element={<Register />} />
-
-                  {/* Protected Routes */}
+                  {/* Public Home Page - Products visible to all visitors */}
                   <Route
                     path="/"
                     element={
-                      <ProtectedRoute>
-                        <Layout>
-                          <UserDashboard />
-                        </Layout>
-                      </ProtectedRoute>
+                      <Layout>
+                        <ProductList />
+                      </Layout>
                     }
                   />
+
+                  {/* /home should show public home (ProductList) so visitors land on home */}
+                  <Route
+                    path="/home"
+                    element={
+                      <Layout>
+                        <ProductList />
+                      </Layout>
+                    }
+                  />
+
+                  {/* Products page - also public */}
                   <Route
                     path="/products"
                     element={
-                      <ProtectedRoute>
-                        <Layout>
-                          <ProductList />
-                        </Layout>
-                      </ProtectedRoute>
+                      <Layout>
+                        <ProductList />
+                      </Layout>
                     }
                   />
+
+                  {/* Public Routes */}
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<Register />} />
+
+                  {/* Protected Routes - require login */}
                   <Route
                     path="/cart"
                     element={
-                      <ProtectedRoute>
+                      <PrivateRouteWrapper>
                         <Layout>
                           <CartList />
                         </Layout>
-                      </ProtectedRoute>
+                      </PrivateRouteWrapper>
                     }
                   />
                   <Route
                     path="/orders"
                     element={
-                      <ProtectedRoute>
+                      <PrivateRouteWrapper>
                         <Layout>
                           <OrderList />
                         </Layout>
-                      </ProtectedRoute>
+                      </PrivateRouteWrapper>
+                    }
+                  />
+                  <Route
+                    path="/profile"
+                    element={
+                      <PrivateRouteWrapper>
+                        <Layout>
+                          <UserDashboard />
+                        </Layout>
+                      </PrivateRouteWrapper>
+                    }
+                  />
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <PrivateRouteWrapper>
+                        <Layout>
+                          <UserDashboard />
+                        </Layout>
+                      </PrivateRouteWrapper>
                     }
                   />
 
@@ -204,7 +270,7 @@ function App() {
                     }
                   />
 
-                  {/* Catch all */}
+                  {/* Catch all -> keep visitors on public home */}
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>
@@ -212,7 +278,7 @@ function App() {
           </Router>
         </ErrorBoundary>
       </ThemeProvider>
-      <ReactQueryDevtools initialIsOpen={false} />
+      {/* <ReactQueryDevtools initialIsOpen={false} /> */}
     </QueryClientProvider>
   );
 }

@@ -32,6 +32,7 @@ import {
 } from '@mui/icons-material';
 import { styled, alpha } from '@mui/material/styles';
 import { Link, useNavigate } from 'react-router-dom';
+import { getKeycloak } from '../../keycloak';
 
 const StyledAppBar = styled(AppBar)(({ theme }) => ({
   background: 'rgba(255, 255, 255, 0.95)',
@@ -81,11 +82,24 @@ function Header() {
     setMobileOpen(!mobileOpen);
   };
 
+  const handleLogin = () => {
+    navigate('/login'); // 👈 redirige vers la page de login personnalisée
+  };
+
   const handleLogout = () => {
-    localStorage.removeItem('user');
+    // Clear localStorage
     localStorage.removeItem('token');
-    handleMenuClose();
-    navigate('/');
+    localStorage.removeItem('user');
+    localStorage.removeItem('auth-storage');
+
+    // Also logout from Keycloak if available
+    const kc = getKeycloak();
+    if (kc && kc.authenticated) {
+      kc.logout({ redirectUri: window.location.origin });
+    } else {
+      // If not authenticated, just redirect to home
+      navigate('/');
+    }
   };
 
   const toggleDarkMode = () => {
@@ -109,19 +123,21 @@ function Header() {
           <ListItemIcon><StoreIcon color="primary" /></ListItemIcon>
           <ListItemText primary="Products" />
         </ListItemButton>
-        <ListItemButton component={Link} to="/cart" onClick={handleDrawerToggle}>
-          <ListItemIcon>
-            <Badge badgeContent={cart.length} color="error">
-              <ShoppingCartIcon color="primary" />
-            </Badge>
-          </ListItemIcon>
-          <ListItemText primary="Cart" />
-        </ListItemButton>
         {user && (
-          <ListItemButton component={Link} to="/orders" onClick={handleDrawerToggle}>
-            <ListItemIcon><AssignmentIcon color="primary" /></ListItemIcon>
-            <ListItemText primary="My Orders" />
-          </ListItemButton>
+          <>
+            <ListItemButton component={Link} to="/cart" onClick={handleDrawerToggle}>
+              <ListItemIcon>
+                <Badge badgeContent={cart.length} color="error">
+                  <ShoppingCartIcon color="primary" />
+                </Badge>
+              </ListItemIcon>
+              <ListItemText primary="Cart" />
+            </ListItemButton>
+            <ListItemButton component={Link} to="/orders" onClick={handleDrawerToggle}>
+              <ListItemIcon><AssignmentIcon color="primary" /></ListItemIcon>
+              <ListItemText primary="My Orders" />
+            </ListItemButton>
+          </>
         )}
       </List>
       
@@ -152,20 +168,20 @@ function Header() {
           {/* Logo and Navigation */}
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Zoom in={true}>
-              <Typography
-                variant="h6"
-                component={Link}
-                to="/"
-                sx={{
-                  fontWeight: 'bold',
-                  color: 'primary.main',
-                  textDecoration: 'none',
-                  mr: 4,
-                  fontSize: '1.5rem',
-                }}
-              >
-                🛍️ E-Shop
-              </Typography>
+                <Typography
+                  variant="h6"
+                  component={Link}
+                  to="/"
+                  sx={{
+                    fontWeight: 'bold',
+                    color: 'primary.main',
+                    textDecoration: 'none',
+                    mr: 4,
+                    fontSize: '1.5rem',
+                  }}
+                >
+                  🛍️ E-Shop
+                </Typography>
             </Zoom>
 
             <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}>
@@ -179,11 +195,13 @@ function Header() {
                   Products
                 </StyledButton>
               </Fade>
-              <Fade in={true} timeout={1200}>
-                <StyledButton component={Link} to="/cart">
-                  Cart
-                </StyledButton>
-              </Fade>
+              {user && (
+                <Fade in={true} timeout={1200}>
+                  <StyledButton component={Link} to="/cart">
+                    Cart
+                  </StyledButton>
+                </Fade>
+              )}
             </Box>
           </Box>
 
@@ -194,14 +212,16 @@ function Header() {
               {darkMode ? <Brightness7Icon /> : <Brightness4Icon />}
             </StyledIconButton>
 
-            {/* Cart Icon */}
-            <Fade in={true} timeout={1400}>
-              <StyledIconButton component={Link} to="/cart">
-                <Badge badgeContent={cart.length} color="error">
-                  <ShoppingCartIcon />
-                </Badge>
-              </StyledIconButton>
-            </Fade>
+            {/* Cart Icon - only show if user is logged in */}
+            {user && (
+              <Fade in={true} timeout={1400}>
+                <StyledIconButton component={Link} to="/cart">
+                  <Badge badgeContent={cart.length} color="error">
+                    <ShoppingCartIcon />
+                  </Badge>
+                </StyledIconButton>
+              </Fade>
+            )}
 
             {/* User Menu or Login/Register */}
             {user ? (
@@ -298,8 +318,8 @@ function Header() {
             ) : (
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Fade in={true} timeout={1600}>
-                  <StyledButton component={Link} to="/login">
-                    Login
+                  <StyledButton onClick={handleLogin}>
+                    Se connecter
                   </StyledButton>
                 </Fade>
                 <Fade in={true} timeout={1800}>

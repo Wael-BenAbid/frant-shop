@@ -16,20 +16,32 @@ const ProductList = () => {
     if (storedUser && storedUser !== 'undefined') {
       setUser(JSON.parse(storedUser));
     }
+    // Always fetch products, regardless of authentication
     fetchProducts();
   }, []);
 
   const fetchProducts = async (page = 1) => {
     try {
       setError('');
+      // Try to fetch products - if no auth, it will fail gracefully
       const response = await productAPI.getAllProducts(page, itemsPerPage);
-      setProducts(response.data.content);
-      setTotalPages(response.data.totalPages);
+      setProducts(response.data.content || []);
+      setTotalPages(response.data.totalPages || 1);
       setCurrentPage(page);
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Échec du chargement des produits.';
-      setError(errorMessage);
-      console.error('Error fetching products:', err);
+      // If 401/403, show products are not available without auth
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        setError('Les produits nécessitent une authentification. Veuillez vous connecter.');
+        setProducts([]);
+        setTotalPages(1);
+      } else {
+        const errorMessage = err.response?.data?.message || 'Échec du chargement des produits.';
+        setError(errorMessage);
+        console.error('Error fetching products:', err);
+        // Set empty array to prevent map error
+        setProducts([]);
+        setTotalPages(1);
+      }
     }
   };
 
@@ -83,23 +95,27 @@ const ProductList = () => {
       )}
 
       <div className="products-grid">
-        {products.map((product) => (
-          <div key={product.id} className="product-card">
-            <h3 className="product-name">{product.name}</h3>
-            <p className="product-description">{product.description}</p>
-            <p>Category: {product.category}</p>
-            <p className="product-price">Price: ${product.price}</p>
-            <p>Stock: {product.stock}</p>
-            {user && (
+        {products && products.length > 0 ? (
+          products.map((product) => (
+            <div key={product.id} className="product-card">
+              <h3 className="product-name">{product.name}</h3>
+              <p className="product-description">{product.description}</p>
+              <p>Category: {product.category?.name || product.category || 'N/A'}</p>
+              <p className="product-price">Price: ${product.price}</p>
+              <p>Stock: {product.stock}</p>
               <button
-                className="add-to-cart-btn primary-button"
-                onClick={() => addToCart(product.id)}
+                className={`add-to-cart-btn ${user ? 'primary-button' : 'secondary-button'}`}
+                onClick={() => user ? addToCart(product.id) : window.location.href = '/login'}
               >
-                Add to Cart
+                {user ? 'Add to Cart' : 'Se connecter pour ajouter au panier'}
               </button>
-            )}
+            </div>
+          ))
+        ) : (
+          <div className="no-products">
+            <p>No products available at the moment.</p>
           </div>
-        ))}
+        )}
       </div>
 
       <Pagination
@@ -108,7 +124,7 @@ const ProductList = () => {
         onPageChange={handlePageChange}
       />
 
-      <style jsx>{`
+      <style>{`
         .product-list-container {
           padding: 2rem;
         }
@@ -164,6 +180,36 @@ const ProductList = () => {
           width: 100%;
           padding: 0.8rem;
           font-size: 1rem;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          margin-top: 0.5rem;
+        }
+
+        .primary-button {
+          background-color: #4CAF50;
+          color: white;
+        }
+
+        .primary-button:hover {
+          background-color: #45a049;
+        }
+
+        .secondary-button {
+          background-color: #2196F3;
+          color: white;
+        }
+
+        .secondary-button:hover {
+          background-color: #0b7dda;
+        }
+
+        .no-products {
+          grid-column: 1 / -1;
+          text-align: center;
+          padding: 2rem;
+          color: #7f8c8d;
+          font-size: 1.1rem;
         }
 
         @media (max-width: 768px) {

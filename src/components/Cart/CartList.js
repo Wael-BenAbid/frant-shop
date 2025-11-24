@@ -16,32 +16,29 @@ const CartList = () => {
   const itemsPerPage = 10;
 
   const fetchCartItems = useCallback(async (page = 1) => {
-    if (!user) {
-      setNotification({
-        message: 'Veuillez vous connecter pour voir votre panier.',
-        type: 'warning'
-      });
-      return;
-    }
-
     try {
       setLoading(true);
       const response = await cartAPI.getAllCarts(page, itemsPerPage);
-      setCartItems(response.data.content);
-      setTotalPages(response.data.totalPages);
+      setCartItems(response.data.content || []);
+      setTotalPages(response.data.totalPages || 1);
       setCurrentPage(page);
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Échec du chargement du panier.';
       setNotification({ message: errorMessage, type: 'error' });
       console.error('Error fetching cart items:', err);
+      // Set empty array to prevent map error
+      setCartItems([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
-    if (storedUser && storedUser !== 'undefined') {
+    const token = localStorage.getItem('token');
+
+    if (storedUser && storedUser !== 'undefined' && token) {
       setUser(JSON.parse(storedUser));
       fetchCartItems();
     } else {
@@ -49,6 +46,8 @@ const CartList = () => {
         message: 'Veuillez vous connecter pour voir votre panier.',
         type: 'warning'
       });
+      setCartItems([]);
+      setTotalPages(1);
     }
   }, [fetchCartItems]);
 
@@ -60,6 +59,10 @@ const CartList = () => {
     try {
       await cartAPI.updateCart(itemId, { quantity: newQuantity });
       fetchCartItems(currentPage);
+      setNotification({
+        message: 'Quantité mise à jour avec succès.',
+        type: 'success'
+      });
     } catch (err) {
       setNotification({
         message: 'Échec de la mise à jour de la quantité.',
@@ -104,52 +107,58 @@ const CartList = () => {
       ) : (
         <>
           <div className="cart-items">
-            {cartItems.map(item => (
-              <div key={item.id} className="cart-item">
-                <div className="item-details">
-                  <img 
-                    src={item.product.imageUrl || '/placeholder.jpg'} 
-                    alt={item.product.name}
-                    className="item-image"
-                  />
-                  <div className="item-info">
-                    <h3 className="item-name">{item.product.name}</h3>
-                    <p className="item-price">{item.product.price}€</p>
+            {cartItems && cartItems.length > 0 ? (
+              cartItems.map(item => (
+                <div key={item.id} className="cart-item">
+                  <div className="item-details">
+                    <img
+                      src={item.product?.imageUrl || '/placeholder.jpg'}
+                      alt={item.product?.name || 'Product'}
+                      className="item-image"
+                    />
+                    <div className="item-info">
+                      <h3 className="item-name">{item.product?.name || 'Unknown Product'}</h3>
+                      <p className="item-price">{item.product?.price || 0}€</p>
+                    </div>
+                  </div>
+
+                  <div className="item-actions">
+                    <div className="quantity-controls">
+                      <button
+                        className="quantity-button"
+                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        disabled={item.quantity <= 1}
+                      >
+                        -
+                      </button>
+                      <span className="quantity">{item.quantity || 1}</span>
+                      <button
+                        className="quantity-button"
+                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      className="remove-button"
+                      onClick={() => removeFromCart(item.id)}
+                    >
+                      Supprimer
+                    </button>
                   </div>
                 </div>
-                
-                <div className="item-actions">
-                  <div className="quantity-controls">
-                    <button 
-                      className="quantity-button"
-                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                      disabled={item.quantity <= 1}
-                    >
-                      -
-                    </button>
-                    <span className="quantity">{item.quantity}</span>
-                    <button 
-                      className="quantity-button"
-                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                    >
-                      +
-                    </button>
-                  </div>
-                  <button 
-                    className="remove-button"
-                    onClick={() => removeFromCart(item.id)}
-                  >
-                    Supprimer
-                  </button>
-                </div>
+              ))
+            ) : (
+              <div className="empty-cart-message">
+                <p>Votre panier est vide pour le moment.</p>
               </div>
-            ))}
+            )}
           </div>
           
-          {cartItems.length > 0 ? (
+          {cartItems && cartItems.length > 0 ? (
             <div className="cart-summary">
               <p className="total">
-                Total: {cartItems.reduce((total, item) => total + (item.product.price * item.quantity), 0).toFixed(2)}€
+                Total: {cartItems.reduce((total, item) => total + ((item.product?.price || 0) * (item.quantity || 1)), 0).toFixed(2)}€
               </p>
               <button className="checkout-button">
                 Procéder au paiement

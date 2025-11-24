@@ -77,7 +77,7 @@ function Footer() {
       <Container maxWidth="lg" sx={{ py: 6 }}>
         <Grid container spacing={4}>
           {/* Company Info */}
-          <Grid item xs={12} md={4}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <Box sx={{ mb: 3 }}>
               <Typography variant="h5" gutterBottom sx={{ fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>
                 <StoreIcon sx={{ mr: 1 }} />
@@ -122,7 +122,7 @@ function Footer() {
           </Grid>
 
           {/* Quick Links */}
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
               Quick Links
             </Typography>
@@ -135,7 +135,7 @@ function Footer() {
           </Grid>
 
           {/* Categories */}
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
               Categories
             </Typography>
@@ -148,7 +148,7 @@ function Footer() {
           </Grid>
 
           {/* Customer Service */}
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
               Customer Service
             </Typography>
@@ -161,7 +161,7 @@ function Footer() {
           </Grid>
 
           {/* Newsletter */}
-          <Grid item xs={12} md={2}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
               Newsletter
             </Typography>

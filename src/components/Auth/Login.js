@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+  import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Box,
@@ -26,13 +27,13 @@ import {
   Login as LoginIcon
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
-import api from '../../services/api';
-import { 
-  fadeInUp, 
-  fadeInLeft, 
-  fadeInRight, 
-  bounceIn, 
-  rotateAndScale,
+import { useAuthStore } from '../../store/authStore';
+import {
+  fadeInUp,
+  fadeInLeft,
+  fadeInRight,
+  bounceIn,
+
   waveIn
 } from '../../utils/animations';
 
@@ -101,6 +102,8 @@ const FloatingOrb = ({ delay, duration, size, left, top, color }) => (
 );
 
 function ModernLogin() {
+  const navigate = useNavigate();
+  const { isAuthenticated, login } = useAuthStore();
   const [formData, setFormData] = useState({
     username: '',
     password: ''
@@ -108,7 +111,13 @@ function ModernLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -124,16 +133,13 @@ function ModernLogin() {
     setLoading(true);
 
     try {
-      const response = await api.post('/api/users/login', formData);
-      localStorage.setItem('user', JSON.stringify(response.data));
-      localStorage.setItem('token', response.data.token);
-      setSuccess(true);
-      
-      setTimeout(() => {
-        window.location.href = response.data.role === 'ADMIN' ? '/admin-dashboard' : '/';
-      }, 1000);
-    } catch (error) {
-      setError(error.response?.data?.message || 'Login failed. Please try again.');
+      // Use custom login API
+      await login(formData);
+      // Redirect to home after successful login
+      navigate('/', { replace: true });
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('Login failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -236,7 +242,7 @@ function ModernLogin() {
               <motion.div {...waveIn(0.6)}>
                 <Box mb={3}>
                   <Grid container spacing={2}>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <motion.div
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
@@ -251,7 +257,7 @@ function ModernLogin() {
                         </SocialButton>
                       </motion.div>
                     </Grid>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <motion.div
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
@@ -341,17 +347,7 @@ function ModernLogin() {
                   </motion.div>
                 )}
 
-                {success && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <Alert severity="success" sx={{ mb: 2 }}>
-                      Login successful! Redirecting...
-                    </Alert>
-                  </motion.div>
-                )}
+
 
                 <motion.div
                   {...waveIn(0.8)}
